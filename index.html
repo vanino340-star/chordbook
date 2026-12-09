@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="uk" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>Акорди — Гітарний пісенник</title>
+  <meta name="description" content="Акорди на будь-яку пісню з mychords.net — транспонування, автопрокрутка, офлайн-бібліотека для iPhone" />
+
+  <!-- iOS Safari Home Screen PWA meta -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Акорди" />
+  <meta name="theme-color" content="#111214" id="meta-theme-color" />
+
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- ==================== MAIN TAB VIEWS ==================== -->
+    <main id="main-views" class="main-views">
+
+      <!-- TAB 1: SEARCH & CATALOG -->
+      <section id="view-search" class="tab-view active" aria-label="Пошук пісень">
+        <header class="top-header">
+          <div class="header-row">
+            <div>
+              <h1 class="brand-title">Акорди</h1>
+              <p class="brand-sub">mychords.net • Гітарний пісенник</p>
+            </div>
+            <button type="button" id="status-pill" class="status-pill" title="Статус живого пошуку">
+              <span class="status-dot"></span>
+              <span class="status-label">Перевірка...</span>
+            </button>
+          </div>
+
+          <div class="search-wrap">
+            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7.5"></circle>
+              <line x1="20" y1="20" x2="16.4" y2="16.4"></line>
+            </svg>
+            <input
+              id="search-input"
+              type="search"
+              inputmode="search"
+              enterkeyhint="search"
+              autocomplete="off"
+              autocorrect="off"
+              spellcheck="false"
+              placeholder="Пісня або виконавець (напр. Обійми, Скрябін)..."
+              aria-label="Пошук пісень та виконавців"
+            />
+            <button type="button" id="search-clear" class="search-clear hidden" aria-label="Очистити пошук">×</button>
+          </div>
+
+          <div id="quick-chips" class="quick-chips" role="list">
+            <button type="button" class="chip" data-query="Океан Ельзи">Океан Ельзи</button>
+            <button type="button" class="chip" data-query="Скрябін">Скрябін</button>
+            <button type="button" class="chip" data-query="Бумбокс">Бумбокс</button>
+            <button type="button" class="chip" data-query="Антитіла">Антитіла</button>
+            <button type="button" class="chip" data-query="Один в каное">Один в каное</button>
+            <button type="button" class="chip" data-query="Kalush">Kalush</button>
+            <button type="button" class="chip" data-query="Nirvana">Nirvana</button>
+          </div>
+        </header>
+
+        <div id="search-content" class="scroll-body">
+          <!-- Artist sub-view banner (when browsing an artist) -->
+          <div id="artist-banner" class="artist-banner hidden">
+            <button type="button" id="artist-back-btn" class="ghost-btn">← Назад до пошуку</button>
+            <h2 id="artist-banner-title" class="artist-banner-title"></h2>
+          </div>
+
+          <!-- Dynamic search / catalog results -->
+          <div id="results-container" class="results-container"></div>
+        </div>
+      </section>
+
+      <!-- TAB 2: SAVED / OFFLINE LIBRARY -->
+      <section id="view-saved" class="tab-view" aria-label="Збережені пісні">
+        <header class="top-header compact">
+          <div class="header-row">
+            <div>
+              <h1 class="brand-title">Бібліотека</h1>
+              <p class="brand-sub">Доступно офлайн без інтернету</p>
+            </div>
+            <button type="button" id="open-custom-btn" class="accent-btn">+ Своя пісня</button>
+          </div>
+        </header>
+        <div id="saved-content" class="scroll-body">
+          <div id="saved-container" class="results-container"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: SETTINGS & DEPLOY / INSTALL GUIDE -->
+      <section id="view-settings" class="tab-view" aria-label="Налаштування">
+        <header class="top-header compact">
+          <div class="header-row">
+            <div>
+              <h1 class="brand-title">Налаштування</h1>
+              <p class="brand-sub">Парсер, відображення та iPhone Safari</p>
+            </div>
+          </div>
+        </header>
+        <div class="scroll-body settings-body">
+
+          <div class="card">
+            <h2 class="card-title">Живий пошук mychords.net</h2>
+            <p class="card-desc">
+              Вкажіть URL вашого безкоштовного Cloudflare Worker проксі, щоб шукати і відкривати будь-яку з 280 000+ пісень прямо з GitHub Pages.
+            </p>
+            <div class="input-group">
+              <input
+                id="proxy-url-input"
+                type="url"
+                placeholder="https://chordbook-mychords-proxy.xxx.workers.dev"
+                autocomplete="off"
+                spellcheck="false"
+              />
+              <button type="button" id="save-proxy-btn" class="accent-btn">Зберегти</button>
+            </div>
+            <div id="proxy-test-status" class="proxy-status"></div>
+          </div>
+
+          <div class="card">
+            <h2 class="card-title">Відображення та нотація</h2>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-label">Тема оформлення</div>
+                <div class="setting-hint">Темна зручніша ввечері біля вогнища чи на сцені</div>
+              </div>
+              <div class="segmented" id="theme-toggle">
+                <button type="button" data-theme="dark" class="active">Темна</button>
+                <button type="button" data-theme="light">Світла</button>
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-label">Нотація H / B</div>
+                <div class="setting-hint">Показувати Сі як H (класична) або B (міжнародна)</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="toggle-european-h" />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-label">Бемолі замість дієзів</div>
+                <div class="setting-hint">Bb, Eb, Ab замість A#, D#, G# при транспонуванні</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="toggle-flats" />
+                <span class="slider"></span>
+              </label>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2 class="card-title">Як додати на екран iPhone</h2>
+            <ol class="install-steps">
+              <li>Відкрийте сайт на GitHub Pages у браузері <strong>Safari</strong> на iPhone.</li>
+              <li>Натисніть кнопку <strong>Поділитися</strong> (квадрат зі стрілкою вгору внизу екрана).</li>
+              <li>Прогорніть вниз і оберіть <strong>«На екран „Додому“»</strong>.</li>
+              <li>Натисніть <strong>Додати</strong> — іконка «Акорди» з’явиться на робочому столі як повноцінний застосунок!</li>
+            </ol>
+          </div>
+
+        </div>
+      </section>
+    </main>
+
+    <!-- ==================== BOTTOM TAB BAR ==================== -->
+    <nav id="tab-bar" class="tab-bar" aria-label="Навігація">
+      <button type="button" class="tab-btn active" data-tab="search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7.5"></circle><line x1="20" y1="20" x2="16.4" y2="16.4"></line></svg>
+        <span>Пошук</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="saved">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path></svg>
+        <span>Збережені</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"></path></svg>
+        <span>Налаштування</span>
+      </button>
+    </nav>
+
+    <!-- ==================== SONG READER OVERLAY ==================== -->
+    <section id="song-reader" class="song-reader hidden" aria-label="Перегляд пісні">
+      <header class="reader-header">
+        <button type="button" id="reader-back" class="icon-btn" aria-label="Назад">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+        </button>
+        <div class="reader-meta">
+          <div id="reader-title" class="reader-title">Назва пісні</div>
+          <div id="reader-artist" class="reader-artist">Виконавець</div>
+        </div>
+        <button type="button" id="reader-fav" class="icon-btn" aria-label="Зберегти в обране">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path></svg>
+        </button>
+      </header>
+
+      <div id="reader-scroll" class="reader-scroll">
+        <!-- Unique chords summary bar -->
+        <div id="chords-strip" class="chords-strip"></div>
+
+        <!-- Lyrics + Chords sheet -->
+        <article id="song-sheet" class="song-sheet"></article>
+
+        <!-- Source link footer -->
+        <div id="reader-footer" class="reader-footer"></div>
+      </div>
+
+      <!-- Performance bottom dock: Transpose + Auto-scroll + Font size -->
+      <footer class="performance-dock">
+        <div class="dock-group" aria-label="Транспонування тональності">
+          <span class="dock-label">Тон</span>
+          <div class="stepper">
+            <button type="button" id="transpose-down" aria-label="Знизити на півтон">−</button>
+            <button type="button" id="transpose-value" class="stepper-val" title="Скинути тональність">0</button>
+            <button type="button" id="transpose-up" aria-label="Підвищити на півтон">+</button>
+          </div>
+        </div>
+
+        <div class="dock-group dock-scroll-group" aria-label="Автопрокрутка">
+          <span class="dock-label">Прокрутка</span>
+          <div class="stepper">
+            <button type="button" id="scroll-toggle" class="play-btn" aria-label="Запустити або зупинити автопрокрутку">▶</button>
+            <button type="button" id="scroll-slower" aria-label="Повільніше">−</button>
+            <span id="scroll-speed-val" class="speed-val">1.5×</span>
+            <button type="button" id="scroll-faster" aria-label="Швидше">+</button>
+          </div>
+        </div>
+
+        <div class="dock-group" aria-label="Розмір шрифту">
+          <span class="dock-label">Шрифт</span>
+          <div class="stepper compact-stepper">
+            <button type="button" id="font-down" aria-label="Зменшити шрифт">A−</button>
+            <button type="button" id="font-up" aria-label="Збільшити шрифт">A+</button>
+          </div>
+        </div>
+      </footer>
+    </section>
+
+    <!-- ==================== CHORD DIAGRAM BOTTOM SHEET ==================== -->
+    <div id="chord-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="chord-modal-title">
+      <div class="modal-sheet">
+        <div class="modal-handle"></div>
+        <div class="modal-head">
+          <h3 id="chord-modal-title" class="modal-title">Am</h3>
+          <button type="button" id="chord-modal-close" class="icon-btn" aria-label="Закрити">×</button>
+        </div>
+        <div id="chord-diagram-box" class="chord-diagram-box"></div>
+      </div>
+    </div>
+
+    <!-- ==================== ADD CUSTOM SONG MODAL ==================== -->
+    <div id="custom-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="custom-modal-title">
+      <div class="modal-sheet modal-sheet-tall">
+        <div class="modal-handle"></div>
+        <div class="modal-head">
+          <h3 id="custom-modal-title" class="modal-title">Додати свою пісню</h3>
+          <button type="button" id="custom-modal-close" class="icon-btn" aria-label="Закрити">×</button>
+        </div>
+        <form id="custom-song-form" class="custom-form">
+          <input id="custom-artist" type="text" placeholder="Виконавець" required />
+          <input id="custom-title" type="text" placeholder="Назва пісні" required />
+          <textarea id="custom-body" rows="9" placeholder="[Куплет 1]&#10;Am          C&#10;Текст пісні під акордами...&#10;G           Em&#10;Другий рядок тексту..." required></textarea>
+          <button type="submit" class="accent-btn full-width">Зберегти в бібліотеку</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Toast notification -->
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
