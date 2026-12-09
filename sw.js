@@ -1,9 +1,10 @@
-const CACHE_NAME = "chordbook-v3";
+const CACHE_NAME = "chordbook-v4";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./manifest.json",
   "./css/styles.css",
+  "./js/config.js",
   "./js/chords.js",
   "./js/api.js",
   "./js/app.js",
@@ -34,27 +35,22 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
 
-  // Never cache live search/song API calls aggressively; try network first
-  if (url.pathname.includes("/api/") || url.pathname.endsWith("/search") || url.pathname.endsWith("/song")) {
-    event.respondWith(
-      fetch(req).catch(() => caches.match(req))
-    );
+  // Never intercept cross-origin live API requests
+  if (url.origin !== self.location.origin || url.pathname.includes("/api/")) {
     return;
   }
 
-  // Stale-while-revalidate for static assets & starter catalog
+  // Network-first for app shell so updates arrive immediately on iPhone Safari,
+  // with full offline cache fallback when there is no internet.
   event.respondWith(
-    caches.match(req).then((cached) => {
-      const fetchPromise = fetch(req)
-        .then((networkRes) => {
-          if (networkRes && networkRes.ok && url.origin === self.location.origin) {
-            const copy = networkRes.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
-          }
-          return networkRes;
-        })
-        .catch(() => cached);
-      return cached || fetchPromise;
-    })
+    fetch(req)
+      .then((networkRes) => {
+        if (networkRes && networkRes.ok) {
+          const copy = networkRes.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+        }
+        return networkRes;
+      })
+      .catch(() => caches.match(req))
   );
 });
