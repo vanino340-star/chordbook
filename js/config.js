@@ -8,5 +8,5 @@
  * Leave empty ("") to auto-use `/api` on localhost or configure it inside the app Settings.
  */
 export const APP_CONFIG = {
-  proxyUrl: "",
+  proxyUrl: "https://chordbook-mychords-proxy.vanino340.workers.dev",
 };
