@@ -133,14 +133,10 @@ function applySettings() {
 // ==================== PROXY HEALTH ====================
 async function refreshProxyStatus() {
   const url = getProxyUrl();
-  els.proxyUrlInput.value = localStorage.getItem("chordbook_proxy_url") || (url.endsWith("/api") ? "" : url);
-
   if (!url) {
     state.liveOnline = false;
     els.statusPill.className = "status-pill offline";
     els.statusPill.querySelector(".status-label").textContent = "Офлайн-база";
-    els.proxyTestStatus.className = "proxy-status";
-    els.proxyTestStatus.textContent = "Проксі ще не підключено — працює вбудована офлайн-база.";
     return;
   }
 
@@ -148,14 +144,10 @@ async function refreshProxyStatus() {
   state.liveOnline = res.ok;
   if (res.ok) {
     els.statusPill.className = "status-pill online";
-    els.statusPill.querySelector(".status-label").textContent = "Онлайн • mychords";
-    els.proxyTestStatus.className = "proxy-status ok";
-    els.proxyTestStatus.textContent = `Підключено до живого парсера (${url})`;
+    els.statusPill.querySelector(".status-label").textContent = "Онлайн";
   } else {
     els.statusPill.className = "status-pill offline";
-    els.statusPill.querySelector(".status-label").textContent = "Офлайн-база";
-    els.proxyTestStatus.className = "proxy-status err";
-    els.proxyTestStatus.textContent = `Немає зв'язку з проксі (${res.reason}). Працює локальна база.`;
+    els.statusPill.querySelector(".status-label").textContent = "Офлайн";
   }
 }
 
@@ -194,7 +186,7 @@ function renderArtistRows(artists) {
       <button type="button" class="song-row" data-artist-slug="${esc(a.slug)}" data-artist-name="${esc(a.name)}">
         <div class="song-row-main">
           <div class="song-row-title">${esc(a.name)}</div>
-          <div class="song-row-artist">Усі пісні виконавця на mychords.net</div>
+          <div class="song-row-artist">Усі пісні виконавця</div>
         </div>
         <span class="row-badge">Каталог →</span>
       </button>`
@@ -245,7 +237,7 @@ async function performSearch(query) {
   const hasProxy = Boolean(getProxyUrl());
   let initialHtml = "";
   if (hasProxy) {
-    initialHtml += `<div class="loading-bar"><span class="spinner"></span><span>Шукаємо «${esc(q)}» на mychords.net...</span></div>`;
+    initialHtml += `<div class="loading-bar"><span class="spinner"></span><span>Шукаємо «${esc(q)}»...</span></div>`;
   }
   if (localMatches.length) {
     initialHtml += `<div class="section-heading"><span>У локальній базі</span><span>${localMatches.length}</span></div>`;
@@ -254,8 +246,8 @@ async function performSearch(query) {
   if (!hasProxy && !localMatches.length) {
     initialHtml = `
       <div class="empty-state">
-        <strong>У локальній базі нічого не знайдено</strong>
-        Щоб шукати будь-яку з 280 000+ пісень на mychords.net, підключіть безкоштовний Cloudflare Worker у вкладці «Налаштування».
+        <strong>Нічого не знайдено</strong>
+        Перевірте інтернет-з'єднання або спробуйте інший запит.
       </div>`;
   }
   els.resultsContainer.innerHTML = initialHtml;
@@ -268,16 +260,12 @@ async function performSearch(query) {
 
     let html = "";
     if (remote.artists.length) {
-      html += `<div class="section-heading"><span>Виконавці на mychords.net</span><span>${remote.artists.length}</span></div>`;
+      html += `<div class="section-heading"><span>Виконавці</span><span>${remote.artists.length}</span></div>`;
       html += renderArtistRows(remote.artists);
     }
 
-    // Deduplicate remote songs against local matches
-    const seenIds = new Set(localMatches.map((s) => String(s.id)));
-    const uniqueRemoteSongs = remote.songs.filter((s) => !seenIds.has(String(s.id)));
-
     if (remote.songs.length) {
-      html += `<div class="section-heading"><span>Пісні на mychords.net</span><span>${remote.songs.length}</span></div>`;
+      html += `<div class="section-heading"><span>Знайдено онлайн</span><span>${remote.songs.length}</span></div>`;
       html += renderSongRows(remote.songs, { badgeText: "Онлайн" });
     }
 
@@ -433,7 +421,8 @@ function renderCurrentSong() {
   els.songSheet.innerHTML = htmlParts.join("");
 
   if (song.url) {
-    els.readerFooter.innerHTML = `<span>Джерело: mychords.net</span><a href="${esc(song.url)}" target="_blank" rel="noopener">Відкрити оригінал ↗</a>`;
+    const srcName = song.source || "онлайн";
+    els.readerFooter.innerHTML = `<span>Джерело: ${esc(srcName)}</span><a href="${esc(song.url)}" target="_blank" rel="noopener">Відкрити оригінал ↗</a>`;
   } else {
     els.readerFooter.innerHTML = `<span>Власна пісня • Збережено офлайн</span>`;
   }
@@ -700,13 +689,13 @@ function bindEvents() {
   });
 
   // Settings
-  els.saveProxyBtn.addEventListener("click", async () => {
-    setProxyUrl(els.proxyUrlInput.value);
-    els.proxyTestStatus.textContent = "Перевіряємо з'єднання...";
-    els.proxyTestStatus.className = "proxy-status";
-    await refreshProxyStatus();
-    showToast(state.liveOnline ? "Проксі підключено!" : "Збережено");
-  });
+  if (els.saveProxyBtn && els.proxyUrlInput) {
+    els.saveProxyBtn.addEventListener("click", async () => {
+      setProxyUrl(els.proxyUrlInput.value);
+      await refreshProxyStatus();
+      showToast(state.liveOnline ? "Проксі підключено!" : "Збережено");
+    });
+  }
 
   els.themeToggle.addEventListener("click", (e) => {
     const btn = e.target.closest("button[data-theme]");
