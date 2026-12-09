@@ -1,4 +1,4 @@
-const CACHE_NAME = "chordbook-v1";
+const CACHE_NAME = "chordbook-v2";
 const APP_SHELL = [
   "./",
   "./index.html",
