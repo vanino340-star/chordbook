@@ -627,6 +627,216 @@ async function fetchGuitaretabSong(path) {
 }
 
 // ============================================================================
+// SOURCE 4: guitarsongs.club (Huge Russian + Ukrainian + English catalog)
+// ============================================================================
+async function searchGuitarsongs(query) {
+  const html = await fetchHtml(
+    `https://guitarsongs.club/search?q=${encodeURIComponent(query)}`
+  );
+  const songs = [];
+  const artists = [];
+  const seenSongs = new Set();
+  const seenArtists = new Set();
+
+  const songsIdx = html.indexOf("<h3>Songs:</h3>");
+  const artistsIdx = html.indexOf("<h3>Authors:</h3>");
+
+  // Parse authors if present
+  if (artistsIdx !== -1) {
+    const artistSlice = songsIdx > artistsIdx ? html.slice(artistsIdx, songsIdx) : html.slice(artistsIdx);
+    for (const m of artistSlice.matchAll(
+      /<div class="well well-sm[^"]*">\s*<div class="pull-left">\s*<a[^>]+href="(\/author\/\d+[^"]*)"[^>]*>([\s\S]*?)<\/a>/gi
+    )) {
+      const path = m[1];
+      if (seenArtists.has(path)) continue;
+      seenArtists.add(path);
+      const name = stripTags(m[2]).replace(/\s+/g, " ").trim();
+      if (name) {
+        artists.push({
+          name,
+          slug: `guitarsongs:${path}`,
+          source: "guitarsongs.club",
+        });
+      }
+      if (artists.length >= 6) break;
+    }
+  }
+
+  // Parse songs inside <h3>Songs:</h3>
+  if (songsIdx !== -1) {
+    const songSlice = html.slice(songsIdx);
+    for (const m of songSlice.matchAll(
+      /<div class="well well-sm[^"]*">\s*<div class="pull-left">\s*<a[^>]+href="(\/song\/\d+)"[^>]*>([\s\S]*?)<\/a>/gi
+    )) {
+      const path = m[1];
+      if (seenSongs.has(path)) continue;
+      seenSongs.add(path);
+      const raw = stripTags(m[2]).replace(/\s+/g, " ").trim();
+      if (!raw) continue;
+
+      let artist = "guitarsongs.club";
+      let title = raw;
+      const sep = raw.includes(" — ") ? " — " : raw.includes(" - ") ? " - " : null;
+      if (sep) {
+        const idx = raw.indexOf(sep);
+        artist = raw.slice(0, idx).trim();
+        title = raw.slice(idx + sep.length).trim();
+      }
+
+      songs.push({
+        id: makeId("gs", path),
+        slug: `guitarsongs:${path}`,
+        artist,
+        title,
+        url: `https://guitarsongs.club${path}`,
+        source: "guitarsongs.club",
+      });
+      if (songs.length >= 20) break;
+    }
+  }
+
+  return { artists, songs };
+}
+
+async function fetchGuitarsongsArtist(path) {
+  const html = await fetchHtml(`https://guitarsongs.club${path}`);
+  const h = html.match(/<h[123][^>]*>([\s\S]*?)<\/h[123]>/i);
+  const artistName = stripTags(h ? h[1] : "").replace(/\s+/g, " ").trim() || "Виконавець";
+
+  const songs = [];
+  const seen = new Set();
+  const containerIdx = html.indexOf('<div class="container">');
+  const scope = containerIdx !== -1 ? html.slice(containerIdx) : html;
+  for (const m of scope.matchAll(
+    /<div class="well well-sm[^"]*">\s*<div class="pull-left">\s*<a[^>]+href="(\/song\/\d+)"[^>]*>([\s\S]*?)<\/a>/gi
+  )) {
+    const spath = m[1];
+    if (seen.has(spath)) continue;
+    seen.add(spath);
+    const raw = stripTags(m[2]).replace(/\s+/g, " ").trim();
+    if (!raw) continue;
+    let title = raw;
+    const sep = raw.includes(" — ") ? " — " : raw.includes(" - ") ? " - " : null;
+    if (sep) title = raw.slice(raw.indexOf(sep) + sep.length).trim();
+    songs.push({
+      id: makeId("gs", spath),
+      slug: `guitarsongs:${spath}`,
+      artist: artistName,
+      title,
+      url: `https://guitarsongs.club${spath}`,
+      source: "guitarsongs.club",
+    });
+  }
+  return {
+    artist: artistName,
+    slug: `guitarsongs:${path}`,
+    page: 1,
+    hasNext: false,
+    songs,
+  };
+}
+
+async function fetchGuitarsongsSong(path) {
+  const url = `https://guitarsongs.club${path}`;
+  const html = await fetchHtml(url);
+
+  let artist = "";
+  let title = "";
+  const titleTag = html.match(/<title>([\s\S]*?)<\/title>/i);
+  if (titleTag) {
+    // e.g. "Guitar Songs Club - Муцураев Тимур — Аккорды — Твоя нежная походка"
+    const clean = stripTags(titleTag[1]).replace(/^Guitar Songs Club\s*-\s*/i, "").trim();
+    const parts = clean.split(/\s*—\s*/);
+    if (parts.length >= 3) {
+      artist = parts[0].trim();
+      title = parts.slice(2).join(" — ").trim();
+    } else if (parts.length === 2) {
+      artist = parts[0].trim();
+      title = parts[1].trim();
+    }
+  }
+  if (!title) {
+    const h2 = html.match(/<h2[^>]*>([\s\S]*?)<\/h2>/i);
+    title = stripTags(h2 ? h2[1] : "").trim();
+  }
+
+  const ttMatch = html.match(/<tt>([\s\S]*?)<\/tt>/i);
+  if (!ttMatch) return null;
+
+  let tt = ttMatch[1];
+  // Extract chord names from <a ... title="...">CHORD</a> BEFORE stripping/splitting <br>
+  const chordsSet = new Set();
+  const chordsSeen = [];
+  tt = tt.replace(/<a\b[^>]*title="[^"]*"[^>]*>([\s\S]*?)<\/a>/gi, (_, inner) => {
+    const c = stripTags(inner).trim();
+    if (c && !chordsSet.has(c)) {
+      chordsSet.add(c);
+      chordsSeen.push(c);
+    }
+    return inner;
+  });
+  tt = tt.replace(/<a\b[^>]*>([\s\S]*?)<\/a>/gi, "$1");
+
+  const rawLines = tt.split(/<br\s*\/?>/i).map((l) =>
+    stripTags(l).replace(/\r/g, "").replace(/\s+$/, "")
+  );
+
+  const lines = [];
+  for (let i = 0; i < rawLines.length; i++) {
+    const cur = rawLines[i];
+    const trimmed = cur.trim();
+    if (!trimmed) {
+      lines.push({ type: "blank" });
+      continue;
+    }
+    if (
+      /^(\[.*\]|\|.*\||(?:Куплет|Припев|Приспів|Вступление|Вступ|Бридж|Брідж|Проигрыш|Програш|Соло|Концовка|Intro|Verse|Chorus|Bridge|Outro)[\s\d:.-]*)$/i.test(
+        trimmed
+      )
+    ) {
+      lines.push({ type: "section", text: trimmed.replace(/^[\[\|]+|[\]\|]+$/g, "").trim() });
+      continue;
+    }
+
+    const isChordLine = CHORD_LINE_RE.test(trimmed) && /[A-GH]/.test(trimmed);
+    if (isChordLine) {
+      for (const cm of trimmed.matchAll(CHORD_TOK_RE)) {
+        if (!chordsSet.has(cm[1])) {
+          chordsSet.add(cm[1]);
+          chordsSeen.push(cm[1]);
+        }
+      }
+      const next = rawLines[i + 1] || "";
+      const nextTrim = next.trim();
+      const nextIsChord = nextTrim && CHORD_LINE_RE.test(nextTrim) && /[A-GH]/.test(nextTrim);
+      if (nextTrim && !nextIsChord) {
+        lines.push({ type: "pair", chords: cur, lyrics: next });
+        i++;
+      } else {
+        lines.push({ type: "chords", text: cur });
+      }
+    } else {
+      lines.push({ type: "lyrics", text: cur });
+    }
+  }
+
+  while (lines.length && lines[0].type === "blank") lines.shift();
+  while (lines.length && lines[lines.length - 1].type === "blank") lines.pop();
+  if (!lines.length) return null;
+
+  return {
+    id: makeId("gs", path),
+    slug: `guitarsongs:${path}`,
+    artist: artist || "guitarsongs.club",
+    title: title || "Без назви",
+    url,
+    source: "guitarsongs.club",
+    chords: chordsSeen,
+    lines,
+  };
+}
+
+// ============================================================================
 // WORKER ROUTER
 // ============================================================================
 export default {
@@ -643,8 +853,8 @@ export default {
         return jsonResponse(
           {
             ok: true,
-            service: "chordbook-live-proxy",
-            sources: ["pisennyk.com.ua", "akkords.org.ua", "guitaretab.com"],
+            service: "chordbook-live-proxy-v2",
+            sources: ["guitarsongs.club", "pisennyk.com.ua", "akkords.org.ua", "guitaretab.com"],
           },
           200,
           60
@@ -657,17 +867,23 @@ export default {
 
         const hasCyrillic = /[а-яіїєґА-ЯІЇЄҐ]/.test(q);
         const tasks = hasCyrillic
-          ? [searchAkkords(q), searchPisennyk(q)]
-          : [searchGuitaretab(q), searchPisennyk(q), searchAkkords(q)];
+          ? [searchGuitarsongs(q), searchAkkords(q), searchPisennyk(q)]
+          : [searchGuitaretab(q), searchGuitarsongs(q), searchPisennyk(q), searchAkkords(q)];
 
         const settled = await Promise.allSettled(tasks);
         const artists = [];
         const songs = [];
+        const seenArtists = new Set();
         const seenSongKeys = new Set();
 
         for (const res of settled) {
           if (res.status !== "fulfilled" || !res.value) continue;
-          for (const a of res.value.artists || []) artists.push(a);
+          for (const a of res.value.artists || []) {
+            const ak = (a.name || "").toLowerCase();
+            if (seenArtists.has(ak)) continue;
+            seenArtists.add(ak);
+            artists.push(a);
+          }
           for (const s of res.value.songs || []) {
             const key = `${(s.artist || "").toLowerCase()}|${(s.title || "").toLowerCase()}`;
             if (seenSongKeys.has(key)) continue;
@@ -677,21 +893,30 @@ export default {
         }
 
         // Boost exact/relevant matches to the top
-        const qTokens = q.toLowerCase().split(/\s+/).filter(Boolean);
+        const qLower = q.toLowerCase();
+        const qTokens = qLower.split(/\s+/).filter(Boolean);
         songs.sort((a, b) => {
           const score = (s) => {
-            const hay = `${s.artist} ${s.title}`.toLowerCase();
+            const titleL = (s.title || "").toLowerCase();
+            const artistL = (s.artist || "").toLowerCase();
+            const hay = `${artistL} ${titleL}`;
             let pts = 0;
-            for (const tok of qTokens) if (hay.includes(tok)) pts += 3;
-            if (s.title.toLowerCase() === q.toLowerCase()) pts += 6;
-            if (s.artist.toLowerCase() === q.toLowerCase()) pts += 4;
-            if (/\bcover\b/i.test(s.title)) pts -= 2;
+            if (titleL.includes(qLower)) pts += 12;
+            if (hay.includes(qLower)) pts += 8;
+            let matchedAll = true;
+            for (const tok of qTokens) {
+              if (hay.includes(tok)) pts += 4;
+              else matchedAll = false;
+            }
+            if (matchedAll) pts += 10;
+            if (titleL === qLower) pts += 10;
+            if (/\bcover\b/i.test(s.title)) pts -= 3;
             return pts;
           };
           return score(b) - score(a);
         });
 
-        // Fallback to guitaretab if Cyrillic query returned nothing (e.g. transliterated band)
+        // Fallback to guitaretab if Cyrillic query returned nothing
         if (hasCyrillic && !songs.length && !artists.length) {
           try {
             const gt = await searchGuitaretab(q);
@@ -701,18 +926,21 @@ export default {
           }
         }
 
-        return jsonResponse({ query: q, artists: artists.slice(0, 8), songs: songs.slice(0, 30) }, 200, 600);
+        return jsonResponse({ query: q, artists: artists.slice(0, 8), songs: songs.slice(0, 35) }, 200, 600);
       }
 
       if (path === "/artist") {
         const slug = (url.searchParams.get("slug") || "").trim();
-        if (!slug.startsWith("pisennyk:/")) {
-          return jsonResponse({ error: "Unsupported artist slug" }, 400, 0);
+        if (slug.includes("..")) return jsonResponse({ error: "Invalid path" }, 400, 0);
+        if (slug.startsWith("pisennyk:/")) {
+          const data = await fetchPisennykArtist(slug.slice("pisennyk:".length));
+          return jsonResponse(data, 200, 1800);
         }
-        const p = slug.slice("pisennyk:".length);
-        if (p.includes("..")) return jsonResponse({ error: "Invalid path" }, 400, 0);
-        const data = await fetchPisennykArtist(p);
-        return jsonResponse(data, 200, 1800);
+        if (slug.startsWith("guitarsongs:/")) {
+          const data = await fetchGuitarsongsArtist(slug.slice("guitarsongs:".length));
+          return jsonResponse(data, 200, 1800);
+        }
+        return jsonResponse({ error: "Unsupported artist slug" }, 400, 0);
       }
 
       if (path === "/song") {
@@ -722,7 +950,9 @@ export default {
         }
 
         let song = null;
-        if (slug.startsWith("pisennyk:/")) {
+        if (slug.startsWith("guitarsongs:/")) {
+          song = await fetchGuitarsongsSong(slug.slice("guitarsongs:".length));
+        } else if (slug.startsWith("pisennyk:/")) {
           song = await fetchPisennykSong(slug.slice("pisennyk:".length));
         } else if (slug.startsWith("akkords:/")) {
           song = await fetchAkkordsSong(slug.slice("akkords:".length));
